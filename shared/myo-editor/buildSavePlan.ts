@@ -1,9 +1,9 @@
 import type { PlaylistTrack, SavePlan, SaveTrackAction, YotoCardDetail, YotoTrackReuseSnapshot } from './types.ts'
-import { baselineRowIds, playlistRowId } from './playlistRowId.ts'
+import { playlistRowId } from './playlistRowId.ts'
 import { findOriginalTrack, isYotoHostedTrack } from './trackLookup.ts'
 import { toYotoTrackReuseSnapshot } from './yotoTrackPayload.ts'
 import { isCompleteSplitCopy } from './splitTrack.ts'
-import { isTrimmed } from './trackTrim.ts'
+import { sameTrackAudio } from './trackTrim.ts'
 
 function youtubeIdForTrack(track: PlaylistTrack): string | undefined {
   const id = track.youtubeId ?? (track.source === 'app-youtube' ? track.id : undefined)
@@ -49,7 +49,7 @@ function classifyTrack(
   track: PlaylistTrack,
   index: number,
   detail: YotoCardDetail,
-  baselineIds: Set<string>,
+  baselineById: Map<string, PlaylistTrack>,
 ): SaveTrackAction {
   if (track.source === 'unknown') {
     return {
@@ -106,9 +106,9 @@ function classifyTrack(
     }
 
     const snapshot = reuseSnapshotForTrack(track, detail)
-    const inBaseline = baselineIds.has(playlistRowId(track))
+    const baseline = baselineById.get(playlistRowId(track))
 
-    if (inBaseline && snapshot && !isTrimmed(track)) {
+    if (baseline && snapshot && sameTrackAudio(track, baseline)) {
       return { kind: 'reuse-yoto', snapshot, playlistIndex: index }
     }
 
@@ -137,10 +137,10 @@ export function buildSavePlan(
   const duplicateError = duplicateYoutubeError(playlist)
   if (duplicateError) errors.push(duplicateError)
 
-  const baselineIds = baselineRowIds(baselinePlaylist)
+  const baselineById = new Map(baselinePlaylist.map(track => [playlistRowId(track), track]))
 
   const tracks = playlist.map((track, index) =>
-    classifyTrack(track, index, detail, baselineIds),
+    classifyTrack(track, index, detail, baselineById),
   )
 
   for (const action of tracks) {

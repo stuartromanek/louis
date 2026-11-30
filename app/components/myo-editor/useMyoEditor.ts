@@ -20,7 +20,7 @@ import {
 import type { SaveJobState, YotoCardDetail } from './types'
 import { getPlaylistCapacitySnapshot, getPlaylistPreflightLimitError } from '#shared/myo-editor/yotoMyoLimits'
 import {
-  applySourceTrimAndSplit,
+  updateSourceTrimAndSplit,
   blockIndexForTrack,
   playlistBlocks,
   selectIncomingTracks,
@@ -173,7 +173,7 @@ export interface MyoEditorContext {
     icon16x16: string,
     previewUrl: string,
   ) => Promise<{ patched: boolean; error?: string }>
-  setTrackTrim: (trackId: string, trim: PlaylistTrack['trim'] | null) => void
+  setTrackTrim: (trackId: string, trim: PlaylistTrack['trim'] | null, sourceDuration?: number) => void
   playlistManagePrompt: Ref<PlaylistManagePrompt | null>
   playlistManageBusy: Ref<boolean>
   playlistArtworkOpen: Ref<boolean>
@@ -1216,7 +1216,7 @@ export function useMyoEditor(options: UseMyoEditorOptions = {}) {
     playlist.value = copy
   }
 
-  function setTrackTrim(trackId: string, trim: PlaylistTrack['trim'] | null) {
+  function setTrackTrim(trackId: string, trim: PlaylistTrack['trim'] | null, measuredSourceDuration?: number) {
     if (isPlaylistLocked.value || isPodcast.value) return
     const index = playlist.value.findIndex(track => track.id === trackId)
     if (index < 0) return
@@ -1225,7 +1225,7 @@ export function useMyoEditor(options: UseMyoEditorOptions = {}) {
     if (blockIndex < 0) return
     const block = playlistBlocks(playlist.value)[blockIndex]
     if (!block) return
-    const sourceDuration = splitSourceDuration(current, playlist.value)
+    const sourceDuration = measuredSourceDuration ?? splitSourceDuration(current, playlist.value)
     const start = trackIndexForBlock(playlist.value, blockIndex)
     const copy = clonePlaylist(playlist.value)
     if (!(sourceDuration > 0)) {
@@ -1238,8 +1238,8 @@ export function useMyoEditor(options: UseMyoEditorOptions = {}) {
       playlist.value = copy
       return
     }
-    const source = clonePlaylist([block.tracks[0]!])[0]!
-    const rows = applySourceTrimAndSplit(source, trim, sourceDuration)
+    const rows = updateSourceTrimAndSplit(block.tracks, trim ?? null, sourceDuration)
+    if (rows === block.tracks) return
     copy.splice(start, block.tracks.length, ...clonePlaylist(rows))
     playlist.value = copy
   }

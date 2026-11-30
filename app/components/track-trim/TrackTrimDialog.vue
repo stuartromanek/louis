@@ -179,10 +179,10 @@ function onTrim() {
   const duration = localDuration.value || timelineDuration.value
   const resolved = clampTrim(trimStart.value, trimEnd.value, duration)
   if (isTrimmed({ ...next, trim: resolved }, duration)) {
-    editor.setTrackTrim(next.id, resolved)
+    editor.setTrackTrim(next.id, resolved, duration)
   }
   else {
-    editor.setTrackTrim(next.id, null)
+    editor.setTrackTrim(next.id, null, duration)
   }
   playEvent('buttonPrimary')
   open.value = false

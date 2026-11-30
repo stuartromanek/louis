@@ -6,6 +6,7 @@ import {
   scaleTrimToDuration,
   sourceDurationSeconds,
   sourceFileDurationSeconds,
+  TRIM_FULL_FILE_EPSILON_SECONDS,
   type TrackTrim,
 } from './trackTrim.ts'
 import {
@@ -350,6 +351,7 @@ function asUnsplitSource(track: PlaylistTrack, actualDuration: number): Playlist
     ...rest,
     title: splitGroupSourceTitle(track.title),
     duration: actualDuration,
+    sourceDurationSeconds: actualDuration,
   }
 }
 
@@ -383,6 +385,7 @@ export function applySourceTrimAndSplit(
     ...rest,
     title: baseTitle,
     duration,
+    sourceDurationSeconds: duration || undefined,
   }
   delete base.split
   if (keepTrim) base.trim = { ...keepTrim }
@@ -431,8 +434,49 @@ export function expandUnsplitTrack(
   return rows.length >= 2 ? rows : null
 }
 
+function representsFullSource(
+  tracks: PlaylistTrack[],
+  previousDuration: number,
+  measuredDuration: number,
+): boolean {
+  const source = tracks[0]!
+  const storedDuration = source.sourceDurationSeconds ?? source.split?.sourceDurationSeconds
+  // A legacy standalone duration may describe uploaded, already-trimmed audio.
+  // Likewise, the last split offset need not be the end of the original source.
+  if (!storedDuration
+    && Math.abs(previousDuration - measuredDuration) >= TRIM_FULL_FILE_EPSILON_SECONDS) return false
+  if (!source.split) return true
+
+  let end = 0
+  for (const track of tracks) {
+    const split = track.split
+    if (!split || Math.abs(split.startSeconds - end) >= TRIM_FULL_FILE_EPSILON_SECONDS) return false
+    end = split.startSeconds + split.durationSeconds
+  }
+  return Math.abs(end - previousDuration) < TRIM_FULL_FILE_EPSILON_SECONDS
+}
+
+/** Confirming a proven existing keep-region preserves saved row ids and reusable audio. */
+export function updateSourceTrimAndSplit(
+  tracks: PlaylistTrack[],
+  trim: TrackTrim | null,
+  sourceDuration: number,
+): PlaylistTrack[] {
+  const source = tracks[0]
+  if (!source) return tracks
+  const previousDuration = splitSourceDuration(source, tracks)
+  const previous = scaleTrimToDuration(source.trim, previousDuration, sourceDuration)
+  const next = scaleTrimToDuration(trim, sourceDuration, sourceDuration)
+  const unchanged = !previous || !next
+    ? previous === next && representsFullSource(tracks, previousDuration, sourceDuration)
+    : Math.abs(previous.startSeconds - next.startSeconds) < TRIM_FULL_FILE_EPSILON_SECONDS
+      && Math.abs(previous.endSeconds - next.endSeconds) < TRIM_FULL_FILE_EPSILON_SECONDS
+  if (unchanged) return tracks
+  return applySourceTrimAndSplit(source, next, sourceDuration)
+}
+
 export function splitGroupSourceDuration(tracks: PlaylistTrack[]): number {
-  const stored = tracks[0]?.split?.sourceDurationSeconds
+  const stored = tracks[0]?.sourceDurationSeconds ?? tracks[0]?.split?.sourceDurationSeconds
   if (typeof stored === 'number' && stored > 0) return stored
   return tracks.reduce(
     (max, item) => Math.max(max, (item.split?.startSeconds ?? 0) + (item.split?.durationSeconds ?? 0)),
@@ -494,6 +538,7 @@ function mergeReplannedGroup(
     const merged: PlaylistTrack = {
       ...prior,
       duration: row.duration,
+      sourceDurationSeconds: row.sourceDurationSeconds,
       title: row.title,
       split: row.split,
     }
@@ -532,7 +577,7 @@ export function applyProbedDurations(
     const youtubeId = track.youtubeId?.trim()
     const actual = youtubeId ? durationByYoutubeId.get(youtubeId) : undefined
     if (actual) {
-      const fromDuration = track.duration ?? actual
+      const fromDuration = sourceFileDurationSeconds(track) ?? actual
       const trim = scaleTrimToDuration(track.trim ?? null, fromDuration, actual)
       const rows = applySourceTrimAndSplit(
         { ...track, duration: actual },
@@ -540,7 +585,7 @@ export function applyProbedDurations(
         actual,
       )
       if (rows.length === 1 && !rows[0]?.split) {
-        const merged: PlaylistTrack = { ...track, duration: actual }
+        const merged: PlaylistTrack = { ...track, duration: actual, sourceDurationSeconds: actual }
         if (trim) merged.trim = { ...trim }
         else delete merged.trim
         out.push(merged)

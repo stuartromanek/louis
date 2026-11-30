@@ -1,5 +1,6 @@
 import type {
   PlaylistTrack,
+  ProvenanceTrackEntry,
   SaveTrackAction,
   TranscodedAudioResult,
   YotoTrackPayload,
@@ -72,12 +73,7 @@ export function playlistToYotoContent(
   },
 ): BuiltYotoContent {
   const chapters: BuiltYotoContent['chapters'] = []
-  const provenanceInputs: Array<{
-    chapterKey: string
-    trackKey: string
-    title: string
-    youtubeId: string
-  }> = []
+  const provenanceInputs: ProvenanceTrackEntry[] = []
 
   let totalDuration = 0
   let totalFileSize = 0
@@ -113,6 +109,11 @@ export function playlistToYotoContent(
         title: playlistTrack.title,
         youtubeId: action.youtubeId,
         split: playlistTrack.split ?? action.split,
+        sourceDurationSeconds: playlistTrack.sourceDurationSeconds
+          ?? playlistTrack.split?.sourceDurationSeconds
+          ?? action.split?.sourceDurationSeconds
+          ?? (playlistTrack.split || action.split ? undefined : playlistTrack.duration),
+        trim: playlistTrack.trim,
       })
     }
     else if (action.kind === 'reuse-yoto' || action.kind === 'passthrough-stream') {
@@ -132,6 +133,8 @@ export function playlistToYotoContent(
           title: playlistTrack.title,
           youtubeId: playlistTrack.youtubeId,
           split: playlistTrack.split,
+          sourceDurationSeconds: playlistTrack.sourceDurationSeconds,
+          trim: playlistTrack.trim,
         })
       }
     }
@@ -151,7 +154,7 @@ export function playlistToYotoContent(
     })
   }
 
-  const provenance = buildProvenance(provenanceInputs)
+  const provenance = buildProvenance(provenanceInputs, playlist.length)
 
   return {
     chapters,
