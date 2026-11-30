@@ -39,9 +39,10 @@ export function sourceDurationSeconds(track: PlaylistTrack): number | undefined 
     ?? positiveSeconds(track.yotoReuse?.duration)
 }
 
-/** Full YouTube file length. Split parts store this on `split.sourceDurationSeconds`. */
+/** Full YouTube file length, including the legacy split-part field. */
 export function sourceFileDurationSeconds(track: PlaylistTrack): number | undefined {
-  return positiveSeconds(track.split?.sourceDurationSeconds)
+  return positiveSeconds(track.sourceDurationSeconds)
+    ?? positiveSeconds(track.split?.sourceDurationSeconds)
     ?? (track.split ? undefined : sourceDurationSeconds(track))
 }
 
@@ -113,7 +114,7 @@ export function trimmedDurationSeconds(track: PlaylistTrack): number | undefined
   if (track.split) {
     return sourceDurationSeconds(track)
   }
-  const duration = sourceDurationSeconds(track)
+  const duration = sourceFileDurationSeconds(track) ?? sourceDurationSeconds(track)
   if (typeof duration !== 'number') return undefined
   if (!isTrimmed(track, duration)) return duration
   const trim = resolveTrim(track, duration)
@@ -146,13 +147,13 @@ export function effectiveCutRange(
     const duration = track.split.durationSeconds
     if (!(duration > 0)) return null
     const full = positiveSeconds(probedSourceDuration)
-      ?? positiveSeconds(track.split.sourceDurationSeconds)
+      ?? sourceFileDurationSeconds(track)
       ?? start + duration
     if (isFullFileTrim(start, start + duration, full)) return null
     return { startSeconds: start, durationSeconds: duration }
   }
 
-  const storedDuration = sourceDurationSeconds(track) ?? 0
+  const storedDuration = sourceFileDurationSeconds(track) ?? 0
   const fileDuration = positiveSeconds(probedSourceDuration) ?? storedDuration
   if (!(fileDuration > 0)) return null
   // Scale keep-region onto the probed file. YouTube metadata is often a bit
@@ -164,4 +165,16 @@ export function effectiveCutRange(
   const duration = keep.endSeconds - keep.startSeconds
   if (!(duration > 0)) return null
   return { startSeconds: keep.startSeconds, durationSeconds: duration }
+}
+
+/** Saved audio can be reused only when its source and absolute cut are unchanged. */
+export function sameTrackAudio(a: PlaylistTrack, b: PlaylistTrack): boolean {
+  if (youtubeIdForTrack(a) !== youtubeIdForTrack(b)) return false
+  if (Boolean(a.split) !== Boolean(b.split)) return false
+  const aCut = effectiveCutRange(a)
+  const bCut = effectiveCutRange(b)
+  if (!aCut || !bCut) return aCut === bCut
+  return Math.abs(aCut.startSeconds - bCut.startSeconds) < TRIM_FULL_FILE_EPSILON_SECONDS
+    && Math.abs((aCut.startSeconds + aCut.durationSeconds)
+      - (bCut.startSeconds + bCut.durationSeconds)) < TRIM_FULL_FILE_EPSILON_SECONDS
 }

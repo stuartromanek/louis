@@ -1,10 +1,11 @@
-import type { ProvenanceTrackEntry, TrackSplit, YotoCardsManifest } from './types.ts'
+import type { ProvenanceTrackEntry, YotoCardsManifest } from './types.ts'
 import { YOTO_CARDS_CONTENT_VERSION } from './types.ts'
 import { isValidTrackSplit } from './splitTrack.ts'
 
 interface NotePayload {
   yotoCards?: {
     version?: number
+    trackCount?: number
     tracks?: ProvenanceTrackEntry[]
   }
 }
@@ -42,6 +43,10 @@ export function parseProvenance(
 
   return {
     version: yotoCards.version,
+    ...(typeof yotoCards.trackCount === 'number'
+      && Number.isInteger(yotoCards.trackCount) && yotoCards.trackCount >= tracks.length
+      ? { trackCount: yotoCards.trackCount }
+      : {}),
     tracks,
   }
 }
@@ -59,11 +64,26 @@ function isValidProvenanceEntry(entry: unknown): entry is ProvenanceTrackEntry {
 
 function normalizeProvenanceEntry(entry: ProvenanceTrackEntry): ProvenanceTrackEntry {
   const split = isValidTrackSplit(entry.split) ? entry.split : undefined
-  if (!split) {
-    const { split: _ignored, ...rest } = entry
-    return rest
+  const duration = entry.sourceDurationSeconds ?? split?.sourceDurationSeconds
+  const sourceDurationSeconds = typeof duration === 'number' && Number.isFinite(duration) && duration > 0
+    ? duration
+    : undefined
+  const result: ProvenanceTrackEntry = {
+    chapterKey: entry.chapterKey,
+    trackKey: entry.trackKey,
+    youtubeId: entry.youtubeId,
+    title: entry.title,
   }
-  return { ...entry, split }
+  if (split) result.split = { ...split }
+  if (sourceDurationSeconds) result.sourceDurationSeconds = sourceDurationSeconds
+  const trim = entry.trim
+  if (trim && sourceDurationSeconds
+    && Number.isFinite(trim.startSeconds) && Number.isFinite(trim.endSeconds)
+    && trim.startSeconds >= 0 && trim.endSeconds > trim.startSeconds
+    && trim.endSeconds <= sourceDurationSeconds) {
+    result.trim = { startSeconds: trim.startSeconds, endSeconds: trim.endSeconds }
+  }
+  return result
 }
 
 export function manifestLookupKey(chapterKey: string, trackKey: string): string {
@@ -85,42 +105,28 @@ export function buildManifestLookup(
 /**
  * Chapter keys are reindexed on save (01, 02, …). A stale metadata note still
  * maps old keys (e.g. deleted track 01:01) onto the new first chapter.
- * Only apply the manifest when its row count matches the card.
+ * Only apply the manifest when its saved total matches the card. Legacy
+ * manifests have no total and must have an entry for every card track.
  */
 export function buildManifestLookupForCard(
   manifest: YotoCardsManifest | null,
   trackCount: number,
 ): Map<string, ProvenanceTrackEntry> {
-  if (!manifest || manifest.tracks.length !== trackCount) {
+  if (!manifest || (manifest.trackCount ?? manifest.tracks.length) !== trackCount) {
     return new Map()
   }
   return buildManifestLookup(manifest)
 }
 
 export function buildProvenance(
-  tracks: Array<{
-    chapterKey: string
-    trackKey: string
-    title: string
-    youtubeId: string
-    split?: TrackSplit
-  }>,
+  tracks: ProvenanceTrackEntry[],
+  trackCount?: number,
 ): { note: string; contentVersion: string } {
   const payload = {
     yotoCards: {
       version: 1,
-      tracks: tracks.map((track) => {
-        const entry: ProvenanceTrackEntry = {
-          chapterKey: track.chapterKey,
-          trackKey: track.trackKey,
-          youtubeId: track.youtubeId,
-          title: track.title,
-        }
-        if (track.split && isValidTrackSplit(track.split)) {
-          entry.split = track.split
-        }
-        return entry
-      }),
+      ...(trackCount === undefined ? {} : { trackCount }),
+      tracks: tracks.map(normalizeProvenanceEntry),
     },
   }
 
