@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { createDeferredUiSound } from '~/utils/deferredUiSound'
+
 const query = defineModel<string>({ required: true })
 const animatedPlaceholder = ref('')
 
 const { playEvent } = useUiSound()
+const typingSound = createDeferredUiSound(playEvent)
 
 const props = withDefaults(defineProps<{
   label?: string
@@ -31,10 +34,10 @@ function isTypingKey(event: KeyboardEvent): boolean {
 
 function onKeydown(event: KeyboardEvent) {
   if (event.key === 'Backspace') {
-    playEvent('disabled')
+    typingSound.schedule('disabled')
   }
   else if (isTypingKey(event)) {
-    playEvent('type')
+    typingSound.schedule('type')
   }
 
   if (event.key === 'Enter') {
@@ -121,6 +124,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  typingSound.cancel()
   stopSuggestions()
 })
 </script>
