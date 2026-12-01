@@ -9,7 +9,13 @@ export function createDeferredUiSound(playEvent: (event: UiSoundEvent) => void) 
   function schedule(event: UiSoundEvent) {
     // Keep only the latest sound while waiting, so fast typing cannot build a queue.
     pending = event
-    if (frame !== null || timer !== null) return
+    if (frame !== null) return
+    // A new key after the frame callback needs its own rendering opportunity.
+    // The earlier timer is only safe for input that preceded that frame.
+    if (timer !== null) {
+      clearTimeout(timer)
+      timer = null
+    }
 
     frame = requestAnimationFrame(() => {
       frame = null

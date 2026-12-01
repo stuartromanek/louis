@@ -44,13 +44,17 @@ describe('deferred typing sounds', () => {
     assert.deepEqual(h.played, ['type', 'disabled'])
   })
 
-  it('coalesces rapid keys before paint and while playback is pending', (t) => {
+  it('coalesces rapid keys and waits for a fresh frame when input follows the frame callback', (t) => {
     const h = harness(t)
     for (let i = 0; i < 100; i++) h.sound.schedule('type')
     assert.equal(h.frames.size, 1)
     h.paint()
     h.sound.schedule('disabled')
-    assert.equal(h.frames.size, 0)
+    assert.equal(h.frames.size, 1)
+    t.mock.timers.tick(0)
+    assert.deepEqual(h.played, [])
+    h.paint()
+    assert.deepEqual(h.played, [])
     t.mock.timers.tick(0)
     assert.deepEqual(h.played, ['disabled'])
   })
