@@ -3,6 +3,7 @@ import AppPanel from '~/components/layout/AppPanel.vue'
 import MaruHeading from '~/components/layout/MaruHeading.vue'
 import MobilePhoneHeader from '~/components/layout/MobilePhoneHeader.vue'
 import MaruEmoji from '~/components/ui/MaruEmoji.vue'
+import SearchSourceSwitcher from '~/components/youtube-picker/SearchSourceSwitcher.vue'
 import {
   MOBILE_EDITOR_CHROME_KEY,
   type MobileEditorTab,
@@ -48,8 +49,7 @@ function onBackToLibrary() {
 
     <div class="flex-1 min-h-0 flex flex-col sm:grid sm:grid-cols-[55fr_45fr] sm:gap-3">
       <AppPanel
-        title="YouTube Search"
-        title-emoji="Videocassette"
+        title="Search"
         heading-tone="blue-lighter"
         header-bg="bg-maru-blue"
         body-bg="bg-maru-blue-lighter"
@@ -58,6 +58,9 @@ function onBackToLibrary() {
         :class="activeTab === 'search' ? 'mobile-stage--search-on' : 'mobile-stage--search-off'"
         fill-body
       >
+        <template #header-leading>
+          <SearchSourceSwitcher />
+        </template>
         <slot name="youtube" />
       </AppPanel>
 

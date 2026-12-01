@@ -8,6 +8,8 @@ export interface YoutubeVideo {
   duration?: string
   /** Parsed duration in seconds when known. */
   durationSeconds?: number
+  artist?: string
+  album?: string
   description?: string
 }
 

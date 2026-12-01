@@ -37,6 +37,8 @@ export interface YoutubeSearchVideoItem {
   publishedAt: string
   duration?: string
   durationSeconds?: number
+  artist?: string
+  album?: string
 }
 
 export async function searchYoutubeVideos(options: {

@@ -41,6 +41,7 @@ const audioPlayer = useYoutubeAudioPlayer()
 provide(YOUTUBE_AUDIO_PLAYER_KEY, audioPlayer)
 
 const {
+  searchProvider,
   query,
   submittedQuery,
   results,
@@ -65,6 +66,8 @@ const {
   searchSource,
   toggleSelectAll,
 } = useYoutubePicker(props.maxResults)
+
+watch(searchProvider, () => audioPlayer.pause())
 
 provide(YOUTUBE_PICKER_RESULTS_KEY, results)
 
@@ -152,12 +155,20 @@ onUnmounted(() => {
     </div>
 
     <div :class="embedded ? 'flex flex-1 min-h-0 flex-col overflow-hidden' : ''">
-      <p
+      <div
         v-if="status === 'error'"
         class="type-meta text-maru-red py-4 border-maru rounded-maru bg-maru-red-lighter px-4"
+        role="alert"
       >
-        {{ errorMessage }}
-      </p>
+        <p>{{ errorMessage }}</p>
+        <button
+          type="button"
+          class="maru-button maru-button--sm bg-maru-white text-maru-black mt-3"
+          @click="onSearchSubmit"
+        >
+          <span class="maru-button__label">Try again</span>
+        </button>
+      </div>
 
       <YoutubePickerResultsPane
         v-else
@@ -171,6 +182,7 @@ onUnmounted(() => {
         :playlist="playlistSummary"
         :channel="channelSummary"
         :search-source="searchSource"
+        :search-provider="searchProvider"
         :skipped-unavailable="skippedUnavailable"
         :skipped-missing-duration="skippedMissingDuration"
         :selected-count="selectedCount"

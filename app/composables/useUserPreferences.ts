@@ -1,8 +1,10 @@
 import { computed, readonly, ref } from 'vue'
+import { normalizeSearchProvider, type SearchProvider } from '#shared/searchProviders'
 
 const STORAGE_KEY = 'yoto-cards:user-preferences'
 
 type StoredPrefs = {
+  searchProvider?: SearchProvider
   showDebugPanel?: boolean
   /** Empty array = user cleared (use app defaults). Absent = never customized. */
   searchPlaceholders?: string[]
@@ -13,6 +15,7 @@ type StoredPrefs = {
 }
 
 const showDebugPanelStored = ref<boolean | null>(null)
+const searchProviderStored = ref<SearchProvider>('youtube')
 /** null = never customized; [] = cleared to defaults; non-empty = custom list */
 const searchPlaceholdersStored = ref<string[] | null>(null)
 const drawEditorSoundsStored = ref<boolean | null>(null)
@@ -36,6 +39,7 @@ function readStored(): StoredPrefs {
 function persist() {
   if (typeof localStorage === 'undefined') return
   const toSave: StoredPrefs = {}
+  toSave.searchProvider = searchProviderStored.value
   if (showDebugPanelStored.value !== null) {
     toSave.showDebugPanel = showDebugPanelStored.value
   }
@@ -55,6 +59,7 @@ function ensureInitialized() {
   if (initialized || import.meta.server) return
   initialized = true
   const stored = readStored()
+  searchProviderStored.value = normalizeSearchProvider(stored.searchProvider)
   if (typeof stored.showDebugPanel === 'boolean') {
     showDebugPanelStored.value = stored.showDebugPanel
   }
@@ -83,6 +88,12 @@ export function formatPlaceholdersText(list: string[] | null | undefined): strin
 
 export function useUserPreferences() {
   ensureInitialized()
+
+  const searchProvider = computed(() => searchProviderStored.value)
+  function setSearchProvider(value: SearchProvider) {
+    searchProviderStored.value = normalizeSearchProvider(value)
+    persist()
+  }
 
   const showDebugPanel = computed(() => {
     if (showDebugPanelStored.value !== null) return showDebugPanelStored.value
@@ -131,6 +142,8 @@ export function useUserPreferences() {
   }
 
   return {
+    searchProvider,
+    setSearchProvider,
     showDebugPanel,
     searchPlaceholders: readonly(searchPlaceholders),
     searchPlaceholdersText,

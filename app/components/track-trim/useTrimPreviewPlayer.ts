@@ -22,6 +22,7 @@ function previewUrl(id: string): string {
 
 const SEEK_OK_SECONDS = 0.75
 const SEEK_FAIL_SECONDS = 1.5
+const AUDIO_EVENT_TIMEOUT_MS = 30_000
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
@@ -32,6 +33,11 @@ function waitForAudioEvent(
   type: string,
   signal: AbortSignal,
 ): Promise<void> {
+  if (signal.aborted) {
+    return Promise.reject(new DOMException('Preview cancelled', 'AbortError'))
+  }
+  if (type === 'canplay' && el.readyState >= 3) return Promise.resolve()
+
   return new Promise((resolve, reject) => {
     const onReady = () => {
       cleanup()
@@ -42,10 +48,12 @@ function waitForAudioEvent(
       reject(new Error('Preview unavailable'))
     }
     const cleanup = () => {
+      clearTimeout(timer)
       el.removeEventListener(type, onReady)
       el.removeEventListener('error', onFail)
       signal.removeEventListener('abort', onFail)
     }
+    const timer = setTimeout(onFail, AUDIO_EVENT_TIMEOUT_MS)
     el.addEventListener(type, onReady, { once: true })
     el.addEventListener('error', onFail, { once: true })
     signal.addEventListener('abort', onFail, { once: true })
@@ -71,7 +79,9 @@ export function useTrimPreviewPlayer(options: {
   function ensureAudio(): HTMLAudioElement {
     if (!audio) {
       audio = new Audio()
-      audio.preload = 'none'
+      // play() waits for canplay before seeking. Request the data needed to
+      // produce that event instead of leaving the media element idle.
+      audio.preload = 'auto'
       audio.addEventListener('timeupdate', onTimeUpdate)
       audio.addEventListener('playing', onPlaying)
       audio.addEventListener('pause', onPause)
@@ -156,10 +166,13 @@ export function useTrimPreviewPlayer(options: {
 
   function onPause() {
     isPlaying.value = false
+    isLoading.value = false
   }
 
   function onWaiting() {
-    isLoading.value = true
+    // A paused seek can emit waiting without a subsequent playing event.
+    // It must not disable the button needed to resume playback.
+    if (audio && !audio.paused) isLoading.value = true
   }
 
   function onError() {
@@ -170,18 +183,23 @@ export function useTrimPreviewPlayer(options: {
 
   function onEnded() {
     isPlaying.value = false
+    isLoading.value = false
     playhead.value = trimEnd()
   }
 
   function pause() {
+    playGeneration += 1
+    playAbort?.abort()
+    playAbort = null
     audio?.pause()
     isPlaying.value = false
+    isLoading.value = false
   }
 
   function seek(trackSeconds: number) {
     const next = clampPlayhead(trackSeconds)
     playhead.value = next
-    if (!audio) return
+    if (!audio || audio.readyState === 0) return
     audio.currentTime = fileTime(next)
   }
 
@@ -201,10 +219,12 @@ export function useTrimPreviewPlayer(options: {
 
     try {
       const signal = playAbort.signal
-      if (!sameSource) {
-        el.src = url
+      if (!sameSource || el.readyState < 3) {
+        if (!sameSource) el.src = url
+        // Bind before load(), including when retrying an interrupted source.
+        const canPlay = waitForAudioEvent(el, 'canplay', signal)
         el.load()
-        await waitForAudioEvent(el, 'canplay', signal)
+        await canPlay
         if (generation !== playGeneration) return
         if (Number.isFinite(el.duration) && el.duration > 0) duration.value = el.duration
       }
@@ -221,6 +241,7 @@ export function useTrimPreviewPlayer(options: {
       isLoading.value = false
       isPlaying.value = false
       error.value = 'Preview unavailable'
+      el.pause()
     }
   }
 
@@ -273,8 +294,9 @@ export function useTrimPreviewPlayer(options: {
   watch(
     () => options.youtubeId.value,
     () => {
-      pause()
+      destroy()
       playhead.value = options.trimStart.value
+      duration.value = 0
       error.value = null
     },
   )

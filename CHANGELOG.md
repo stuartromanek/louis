@@ -9,9 +9,18 @@ How we cut releases: [docs/RELEASE.md](docs/RELEASE.md).
 
 ## [Unreleased]
 
+### Added
+- Search header switches between **YouTube** and **YT Music**, remembers the selected source, and finds album recordings through YouTube Music's Songs search. Both sources use the existing preview and Yoto save workflow.
+
 ### Changed
+- Refresh bundled yt-dlp to **2026.11.23**. The older August build could return “This video is not available” for playable YT Music tracks.
 - Portainer stack uses host networking so yt-dlp reaches YouTube over the host's IPv6. On Docker's default bridge the container was IPv4-only and went out through the household's shared NAT address, which YouTube blocked with "Sign in to confirm you're not a bot" even when the same network worked from a laptop. Louis now listens directly on host port 4000 (`LOUIS_PORT` to change). See [docs/HOSTING.md](docs/HOSTING.md#why-the-stack-uses-host-networking).
 - Portainer stack sets `pull_policy: always`, so redeploys fetch the current image instead of reusing a stale cached `latest` with an old yt-dlp.
+
+### Fixed
+- Trim preview no longer stays stuck loading after a paused seek, closing during buffering, or changing tracks. Interrupted loads are cancelled and missing browser audio events time out so Play can be retried.
+- Switching search sources cancels a loading preview so the previous result cannot start playing after it disappears.
+- YT Music metadata lookup stops immediately on bot blocks, timeouts, and network failures instead of retrying each song separately. Unavailable tracks can still be recovered individually.
 
 ## [1.3.0] - 2026-09-30
 
