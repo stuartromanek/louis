@@ -42,13 +42,16 @@ const footerTextClass = computed(() => props.footerTextClass ?? props.headerText
       class="app-panel__header border-maru-bottom shrink-0 flex items-center justify-between gap-3 px-3 py-1.5 sm:px-4 sm:py-2"
       :class="headerBg"
     >
-      <MaruHeading
-        :text="title"
-        :emoji="titleEmoji"
-        :tone="headingTone ?? (headerTextClass === 'text-maru-black' ? 'black' : 'white')"
-        :align="headingAlign"
-        size="sm"
-      />
+      <div class="flex items-center flex-wrap gap-2 min-w-0">
+        <MaruHeading
+          :text="title"
+          :emoji="titleEmoji"
+          :tone="headingTone ?? (headerTextClass === 'text-maru-black' ? 'black' : 'white')"
+          :align="headingAlign"
+          size="sm"
+        />
+        <slot name="header-leading" />
+      </div>
       <div class="flex items-stretch gap-3 shrink-0 self-stretch">
         <slot name="header-actions" />
       </div>

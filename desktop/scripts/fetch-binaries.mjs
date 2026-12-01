@@ -34,7 +34,7 @@ const BIN_ROOT = path.join(ROOT, 'resources', 'bin')
  * Bump on YouTube breakage / before each `npm run release`.
  * @see https://github.com/yt-dlp/yt-dlp/releases
  */
-const YTDLP_TAG = '2026.08.19'
+const YTDLP_TAG = '2026.11.23'
 
 /**
  * Pin yt-dlp/FFmpeg-Builds autobuild (win/linux). Prefer `autobuild-…` over `latest`.
@@ -64,7 +64,7 @@ const PLATFORMS = {
     ytdlp: {
       kind: 'onedir-zip',
       url: ytdlpUrl('yt-dlp_macos.zip'),
-      sha256: '07e54b0865303c864006925913bce2604f8ee8cc6f18699bac9c309f9328a6d8',
+      sha256: '43fc87fc581f64b48c366ce20b9cacb9c2949cc1ac4b9eca56fe25ac52dbb63b',
       launcher: 'yt-dlp_macos',
       outName: 'yt-dlp',
     },
@@ -79,7 +79,7 @@ const PLATFORMS = {
     ytdlp: {
       kind: 'onedir-zip',
       url: ytdlpUrl('yt-dlp_macos.zip'),
-      sha256: '07e54b0865303c864006925913bce2604f8ee8cc6f18699bac9c309f9328a6d8',
+      sha256: '43fc87fc581f64b48c366ce20b9cacb9c2949cc1ac4b9eca56fe25ac52dbb63b',
       launcher: 'yt-dlp_macos',
       outName: 'yt-dlp',
     },
@@ -93,7 +93,7 @@ const PLATFORMS = {
     ytdlp: {
       kind: 'onedir-zip',
       url: ytdlpUrl('yt-dlp_linux.zip'),
-      sha256: '32e72032766bef9199d99d15beb69fd52e46df8f8b06f0d8745db59e04d339e9',
+      sha256: 'cc4a3aa98fb438a1dac04a6fb006fe57acbeed00fc12db9ec84e3036dbbe6ccb',
       launcher: 'yt-dlp_linux',
       outName: 'yt-dlp',
     },
@@ -108,7 +108,7 @@ const PLATFORMS = {
     ytdlp: {
       kind: 'onedir-zip',
       url: ytdlpUrl('yt-dlp_linux_aarch64.zip'),
-      sha256: '4e27ad43f3a34bacffd078694eb3edbb4e3b378e7da44edab2be02e98555516e',
+      sha256: 'e80b05e7e7ae5e2b7ff480937b51699c733563bfa5c185a19dfceadc4e6191bf',
       launcher: 'yt-dlp_linux_aarch64',
       outName: 'yt-dlp',
     },
@@ -123,7 +123,7 @@ const PLATFORMS = {
     ytdlp: {
       kind: 'onedir-zip',
       url: ytdlpUrl('yt-dlp_win.zip'),
-      sha256: '30b4c14aafab6082becff7881e41b76df46dc43ea7633479410a91e29da492bf',
+      sha256: '824860984b96ca01de09f98f7bfd74ed7bbdce72a3340b51af8b9dc5ee037a5f',
       launcher: 'yt-dlp.exe',
       outName: 'yt-dlp.exe',
     },

@@ -14,6 +14,7 @@ import {
   type YoutubeChannelSummary,
 } from '#shared/myo-editor/youtubeUrl'
 import { videosToPlaylistTracks } from '~/components/playlist/types'
+import { appendSearchResults } from '#shared/searchProviders'
 
 const MIN_SEARCH_LOADING_MS = 2000
 
@@ -25,6 +26,8 @@ export const YOUTUBE_PICKER_RESULTS_STATE = 'youtube-picker-results'
 
 export function useYoutubePicker(maxResults = 12) {
   const { playEvent } = useUiSound()
+  const { searchProvider } = useUserPreferences()
+  const submittedProvider = ref(searchProvider.value)
   const {
     selectedCount,
     selectedKeySet,
@@ -129,6 +132,7 @@ export function useYoutubePicker(maxResults = 12) {
     const loadingStartedAt = Date.now()
     submittedQuery.value = q
     status.value = 'loading'
+    loadingMore.value = false
     errorMessage.value = ''
     focusedIndex.value = -1
     results.value = []
@@ -173,9 +177,11 @@ export function useYoutubePicker(maxResults = 12) {
     const token = nextPageToken.value
     if (!playlistId || !token || loadingMore.value) return
 
+    const generation = searchGeneration
     loadingMore.value = true
     try {
       const data = await fetchPlaylistPage(playlistId, token)
+      if (generation !== searchGeneration) return
       const mapped = mapPlaylistImportItems(data.items)
       results.value = [...results.value, ...mapped.videos]
       skippedUnavailable.value += mapped.skippedUnavailable
@@ -186,10 +192,11 @@ export function useYoutubePicker(maxResults = 12) {
       playEvent('loadMoreComplete')
     }
     catch (err: unknown) {
+      if (generation !== searchGeneration) return
       errorMessage.value = fetchErrorMessage(err, 'Couldn\'t load more')
     }
     finally {
-      loadingMore.value = false
+      if (generation === searchGeneration) loadingMore.value = false
     }
   }
 
@@ -199,6 +206,7 @@ export function useYoutubePicker(maxResults = 12) {
     const loadingStartedAt = Date.now()
     submittedQuery.value = q
     status.value = 'loading'
+    loadingMore.value = false
     errorMessage.value = ''
     focusedIndex.value = -1
     results.value = []
@@ -272,6 +280,7 @@ export function useYoutubePicker(maxResults = 12) {
     const loadingStartedAt = Date.now()
     submittedQuery.value = q
     status.value = 'loading'
+    loadingMore.value = false
     errorMessage.value = ''
     focusedIndex.value = -1
     results.value = []
@@ -318,9 +327,11 @@ export function useYoutubePicker(maxResults = 12) {
     const token = nextPageToken.value
     if (!channelId || !token || loadingMore.value) return
 
+    const generation = searchGeneration
     loadingMore.value = true
     try {
       const data = await fetchChannelPage({ channelId, pageToken: token })
+      if (generation !== searchGeneration) return
       const items = listableYoutubeSearchResults(data.items)
       results.value = [...results.value, ...items]
       nextPageToken.value = data.nextPageToken
@@ -329,14 +340,16 @@ export function useYoutubePicker(maxResults = 12) {
       playEvent('loadMoreComplete')
     }
     catch (err: unknown) {
+      if (generation !== searchGeneration) return
       errorMessage.value = fetchErrorMessage(err, 'Couldn\'t load more')
     }
     finally {
-      loadingMore.value = false
+      if (generation === searchGeneration) loadingMore.value = false
     }
   }
 
   async function search(pageToken?: string) {
+    const provider = pageToken ? submittedProvider.value : searchProvider.value
     const q = pageToken
       ? submittedQuery.value.trim()
       : query.value.trim()
@@ -363,71 +376,52 @@ export function useYoutubePicker(maxResults = 12) {
       resetPasteState()
     }
 
-    if (pageToken) {
-      loadingMore.value = true
-    }
-    else {
-      if (
-        q === submittedQuery.value
-        && status.value === 'idle'
-        && results.value.length > 0
-        && searchSource.value === 'text'
-      ) {
-        return
-      }
+    if (!pageToken && q === submittedQuery.value && provider === submittedProvider.value
+      && status.value === 'idle' && results.value.length > 0 && searchSource.value === 'text') return
 
+    const generation = pageToken ? searchGeneration : ++searchGeneration
+    const loadingStartedAt = Date.now()
+    if (!pageToken) {
       submittedQuery.value = q
-      searchGeneration += 1
-      const generation = searchGeneration
-      const loadingStartedAt = Date.now()
+      submittedProvider.value = provider
       status.value = 'loading'
+      loadingMore.value = false
       errorMessage.value = ''
       focusedIndex.value = -1
       results.value = []
       nextPageToken.value = undefined
       clearResultSelection()
+    }
+    else loadingMore.value = true
 
-      try {
-        const data = await $fetch<YoutubeSearchResponse>('/api/youtube/search', {
-          query: { q, maxResults, pageToken },
-        })
-
-        if (generation !== searchGeneration) return
-
-        results.value = listableYoutubeSearchResults(data.items)
-        nextPageToken.value = data.nextPageToken
+    try {
+      const data = await $fetch<YoutubeSearchResponse>('/api/search', {
+        query: { source: provider, q, maxResults, pageToken },
+      })
+      if (generation !== searchGeneration) return
+      results.value = appendSearchResults(pageToken ? results.value : [], listableYoutubeSearchResults(data.items))
+      nextPageToken.value = data.nextPageToken
+      if (pageToken) {
+        playEvent('loadMoreComplete')
+      }
+      else {
         await ensureMinLoadingTime(loadingStartedAt)
         if (generation !== searchGeneration) return
         status.value = 'idle'
       }
-      catch (err: unknown) {
-        if (generation !== searchGeneration) return
-        errorMessage.value = fetchErrorMessage(err, 'Search failed')
+    }
+    catch (err: unknown) {
+      if (generation !== searchGeneration) return
+      errorMessage.value = fetchErrorMessage(err, pageToken ? 'Couldn\'t load more' : 'Search failed')
+      if (!pageToken) {
         results.value = []
         await ensureMinLoadingTime(loadingStartedAt)
         if (generation !== searchGeneration) return
         status.value = 'error'
       }
-      return
-    }
-
-    try {
-      const data = await $fetch<YoutubeSearchResponse>('/api/youtube/search', {
-        query: { q, maxResults, pageToken },
-      })
-
-      if (pageToken) {
-        results.value = [...results.value, ...listableYoutubeSearchResults(data.items)]
-        playEvent('loadMoreComplete')
-      }
-
-      nextPageToken.value = data.nextPageToken
-    }
-    catch (err: unknown) {
-      errorMessage.value = fetchErrorMessage(err, 'Couldn\'t load more')
     }
     finally {
-      loadingMore.value = false
+      if (generation === searchGeneration) loadingMore.value = false
     }
   }
 
@@ -501,7 +495,14 @@ export function useYoutubePicker(maxResults = 12) {
     playEvent('toggleOn')
   }
 
+  watch(searchProvider, () => {
+    if (searchSource.value === 'text' && submittedQuery.value.trim()) void search()
+  }, { flush: 'sync' })
+
+  onScopeDispose(() => { searchGeneration += 1 })
+
   return {
+    searchProvider,
     query,
     submittedQuery,
     results,

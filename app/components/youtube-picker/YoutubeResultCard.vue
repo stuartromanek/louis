@@ -198,7 +198,9 @@ const addLabel = computed(() => {
           @click="emit('select', video.id)"
         >
           <p class="yt-result-card__title type-title font-maru-medium line-clamp-2">{{ video.title }}</p>
-          <p class="yt-result-card__meta type-meta text-maru-black/75">{{ video.channelTitle }}</p>
+          <p class="yt-result-card__meta type-meta text-maru-black/75">
+            {{ video.artist || video.channelTitle }}<template v-if="video.album"> · {{ video.album }}</template>
+          </p>
         </button>
       </div>
 
@@ -299,7 +301,9 @@ const addLabel = computed(() => {
           @click="emit('select', video.id)"
         >
           <p class="yt-result-card__title type-title font-maru-medium line-clamp-2">{{ video.title }}</p>
-          <p class="yt-result-card__meta type-meta text-maru-black/75 mt-1.5">{{ video.channelTitle }}</p>
+          <p class="yt-result-card__meta type-meta text-maru-black/75 mt-1.5">
+            {{ video.artist || video.channelTitle }}<template v-if="video.album"> · {{ video.album }}</template>
+          </p>
         </button>
         <div class="pt-2">
           <YoutubePickerAudioControls

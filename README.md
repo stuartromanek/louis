@@ -19,6 +19,7 @@ Demo:
 ## Features
 
 - Search YouTube and preview audio — **YouTube Data API** when configured (faster typed search, optional content filtering), otherwise bundled **yt-dlp**. Paste a video, Shorts, playlist, or channel URL in Search to load it; check rows to add them together
+- Switch to **YT Music** in the Search header to find songs and album recordings rather than general videos. The last source is remembered on this device/browser. Public searches need no additional account connection; previews and saves use the same yt-dlp pipeline. Album recordings can still contain intros or outros included in the original recording.
 - Browse your Yoto playlists. **New** names a playlist and creates it on Yoto right away (empty, or with tracks already picked in Search)
 - Drag-and-drop playlist editing (desktop); phone Search / Library flow with Add to playlist; **Add to Home**; phone Menu can Update every pending playlist at once
 - Playlist covers: generated art on create; **Artwork** to generate, upload, or crop a cover to Yoto’s default size (638×1011). Rename or delete from the playlist menu
@@ -130,6 +131,8 @@ A YouTube Data API v3 key is **recommended** for faster search and `safeSearch=m
 
 Search still works without a key (bundled yt-dlp): slower, no safeSearch, and search can break on a different week than download. Leave `LOUIS_YOUTUBE_API_KEY` unset to use that path.
 
+**YT Music** searches always use yt-dlp's YouTube Music **Songs** filter, even when a YouTube Data API key is configured. The key speeds up enrichment of track durations and channel information. Artist and album metadata are shown when supplied by the source. `LOUIS_YOUTUBE_SAFE_SEARCH` applies to general YouTube Data API searches; it does not filter YT Music results or guarantee non-explicit songs. A YT Music error stays in that source rather than silently substituting general YouTube results. Pasted YouTube and YouTube Music links open directly in either search mode.
+
 ### 3. Environment
 
 Copy `[.env.example](.env.example)`. Use `LOUIS_*` **names** so the same file works for local dev, `docker compose`, and `docker run --env-file .env` without rebuilding the image. Legacy `NUXT_`* / `NUXT_PUBLIC_*` names still work as a deprecated fallback (`LOUIS_*` wins when both are set).
@@ -209,7 +212,7 @@ docker run -p 4000:4000 --env-file .env louis:local
 For local Node (without Docker), install these first:
 
 - Node.js 22+ (also used as yt-dlp’s JS runtime for YouTube signing)
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — required for search (without a Data API key) and for save; keep it current
+- [yt-dlp](https://github.com/yt-dlp/yt-dlp) — required for search (without a Data API key) and for save; use **2026.11.23 or newer** for YT Music playback. Older builds can list songs successfully but fail to play them.
 - [ffmpeg](https://ffmpeg.org/) — required for save
 - Optional: `LOUIS_YOUTUBE_API_KEY` (faster search + `LOUIS_YOUTUBE_SAFE_SEARCH`); `LOUIS_YTDLP_COOKIES_FILE` as above
 

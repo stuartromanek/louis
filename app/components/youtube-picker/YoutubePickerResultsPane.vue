@@ -3,6 +3,7 @@ import type { YoutubeVideoSummary } from './types'
 import type { YoutubePlaylistSummary } from '#shared/myo-editor/youtubePlaylistImport'
 import type { YoutubeChannelSummary } from '#shared/myo-editor/youtubeUrl'
 import type { YoutubePickerSource } from './useYoutubePicker'
+import type { SearchProvider } from '#shared/searchProviders'
 import MaruHeading from '~/components/layout/MaruHeading.vue'
 import YoutubePickerEmptyState from './YoutubePickerEmptyState.vue'
 import YoutubePickerLoadMore from './YoutubePickerLoadMore.vue'
@@ -25,6 +26,7 @@ const props = defineProps<{
   playlist?: YoutubePlaylistSummary | null
   channel?: YoutubeChannelSummary | null
   searchSource?: YoutubePickerSource
+  searchProvider?: SearchProvider
   skippedUnavailable?: number
   skippedMissingDuration?: number
   selectedCount?: number
@@ -46,7 +48,7 @@ const loadingTitle = computed(() => {
     case 'playlist': return 'Loading playlist'
     case 'video': return 'Loading video'
     case 'channel': return 'Loading channel'
-    default: return 'Searching YouTube'
+    default: return props.searchProvider === 'youtube-music' ? 'Searching YT Music' : 'Searching YouTube'
   }
 })
 

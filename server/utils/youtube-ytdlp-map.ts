@@ -24,6 +24,9 @@ export interface YtdlpDump {
   thumbnail?: string
   thumbnails?: Array<{ url?: string }>
   duration?: number | null
+  artist?: string
+  artists?: string[]
+  album?: string
   upload_date?: string
   live_status?: string
   availability?: string
@@ -112,6 +115,8 @@ export function mapYtdlpEntryToSearchItem(entry: YtdlpDump): YoutubeSearchVideoI
     channelTitle: (entry.channel || entry.uploader || '').trim(),
     thumbnailUrl: thumbnailFor(entry, id),
     publishedAt: publishedAtFromUploadDate(entry.upload_date),
+    artist: entry.artist || entry.artists?.join(', '),
+    album: entry.album,
     duration: media.duration,
     durationSeconds: media.durationSeconds,
   }

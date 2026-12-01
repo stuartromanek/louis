@@ -239,7 +239,14 @@ export function useYoutubeAudioPlayer(): YoutubeAudioPlayerApi {
   }
 
   function pause() {
+    // A source switch can pause before canplay or play() has resolved. Invalidate
+    // that request so the old, now hidden result cannot start playing later.
+    playGeneration += 1
+    playAbort?.abort()
+    playAbort = null
     sharedAudio?.pause()
+    isPlaying.value = false
+    isLoading.value = false
   }
 
   async function toggle(id: string) {
